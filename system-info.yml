@@ -70,6 +70,7 @@
       register: ping_results
       ignore_errors: true
       changed_when: false
+      tags: never
 
     - name: Résumé de la connectivité réseau
       ansible.builtin.debug:
@@ -77,3 +78,4 @@
       loop: "{{ ping_results.results }}"
       loop_control:
         label: "{{ item.item }}"
+      tags: never
