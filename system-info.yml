@@ -1,0 +1,79 @@
+---
+# =============================================================================
+# PLAYBOOK : Collecte d'informations système
+# =============================================================================
+# Collecte et affiche les informations système des nœuds cibles
+# Idéal pour tester la connectivité et les credentials dans AWX
+# =============================================================================
+
+- name: Collecte des informations système
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Affichage des informations de base
+      ansible.builtin.debug:
+        msg: |
+          ═══════════════════════════════════════════════════════
+           INFORMATIONS SYSTÈME - {{ inventory_hostname }}
+          ═══════════════════════════════════════════════════════
+           Hostname        : {{ ansible_hostname }}
+           FQDN            : {{ ansible_fqdn }}
+           Distribution    : {{ ansible_distribution }} {{ ansible_distribution_version }}
+           Kernel          : {{ ansible_kernel }}
+           Architecture    : {{ ansible_architecture }}
+           
+           RÉSEAU
+           ───────────────────────────────────────────────────────
+           Adresse IP      : {{ ansible_default_ipv4.address | default('N/A') }}
+           Interface       : {{ ansible_default_ipv4.interface | default('N/A') }}
+           MAC Address     : {{ ansible_default_ipv4.macaddress | default('N/A') }}
+           Gateway         : {{ ansible_default_ipv4.gateway | default('N/A') }}
+           
+           RESSOURCES
+           ───────────────────────────────────────────────────────
+           CPU             : {{ ansible_processor_vcpus }} vCPU(s)
+           RAM totale      : {{ (ansible_memtotal_mb / 1024) | round(2) }} GB
+           RAM libre       : {{ (ansible_memfree_mb / 1024) | round(2) }} GB
+           
+           STOCKAGE
+           ───────────────────────────────────────────────────────
+           Espace total /  : {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | first).size_total | default(0) | filesizeformat }}
+           Espace libre /  : {{ (ansible_mounts | selectattr('mount', 'equalto', '/') | first).size_available | default(0) | filesizeformat }}
+          ═══════════════════════════════════════════════════════
+
+    - name: Liste des utilisateurs connectés
+      ansible.builtin.command: who
+      register: connected_users
+      changed_when: false
+
+    - name: Affichage des utilisateurs connectés
+      ansible.builtin.debug:
+        msg: "Utilisateurs connectés : {{ connected_users.stdout_lines }}"
+
+    - name: Uptime du système
+      ansible.builtin.command: uptime -p
+      register: system_uptime
+      changed_when: false
+
+    - name: Affichage de l'uptime
+      ansible.builtin.debug:
+        msg: "Uptime : {{ system_uptime.stdout }}"
+
+    - name: Vérification de la connectivité réseau vers les autres nœuds
+      ansible.builtin.command: "ping -c 1 -W 2 {{ item }}"
+      loop:
+        - node-web
+        - node-db
+        - node-app
+      register: ping_results
+      ignore_errors: true
+      changed_when: false
+
+    - name: Résumé de la connectivité réseau
+      ansible.builtin.debug:
+        msg: "Ping vers {{ item.item }} : {{ 'OK' if item.rc == 0 else 'ÉCHEC' }}"
+      loop: "{{ ping_results.results }}"
+      loop_control:
+        label: "{{ item.item }}"
