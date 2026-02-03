@@ -8,7 +8,7 @@
 
 - name: Collecte des informations système
   hosts: all
-  become: true
+  become: false
   gather_facts: true
 
   tasks:
